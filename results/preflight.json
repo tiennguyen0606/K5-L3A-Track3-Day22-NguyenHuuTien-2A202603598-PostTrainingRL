@@ -1,1 +1,1 @@
-{"gpu": "chưa kiểm trên laptop, chạy python -m gpu.preflight trên Colab hoặc Kaggle", "issues": ["Dùng Python 3.11 đến 3.13, khuyến nghị Python 3.12.", "Cài pytest==8.4.2 từ requirements.lock.", "Cài PyYAML==6.0.3 từ requirements.lock."], "ok": false, "python": "3.14.5", "source": "own", "versions": {"PyYAML": "6.0.4", "pytest": "9.2.0"}}
+{"gpu": "chưa kiểm trên laptop, chạy python -m gpu.preflight trên Colab hoặc Kaggle", "issues": [], "ok": true, "python": "3.13.16", "source": "own", "versions": {"PyYAML": "6.0.3", "pytest": "8.4.2"}}
