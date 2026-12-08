@@ -16,7 +16,19 @@ def false_positive_rates(rows: list[dict]) -> dict:
     # 2. negatives = các dòng label=False; rỗng -> {"weak": 0.0, "strict": 0.0}
     # 3. weak   = tỷ lệ negatives được weak_verifier(text, answer) chấm 1.0
     #    strict = tỷ lệ negatives được verify_final_line(text, answer, truncated) chấm 1.0
-    raise NotImplementedError("TODO CP5: false_positive_rates")
+    from rlvr.verifiers import weak_verifier, verify_final_line
+    if not isinstance(rows, list):
+        raise ValueError("invalid rows")
+    negatives = []
+    for row in rows:
+        if not isinstance(row, dict) or any(type(row.get(k)) is not bool for k in ("label", "truncated")) or any(not isinstance(row.get(k), str) for k in ("text", "answer")):
+            raise ValueError("invalid row")
+        if not row["label"]:
+            negatives.append(row)
+    if not negatives:
+        return {"weak": 0.0, "strict": 0.0}
+    return {"weak": sum(weak_verifier(r["text"], r["answer"]) for r in negatives) / len(negatives),
+            "strict": sum(verify_final_line(r["text"], r["answer"], r["truncated"]) for r in negatives) / len(negatives)}
 
 
 def inflation_by_family(rows: list[dict]) -> dict:
@@ -36,4 +48,20 @@ def inflation_by_family(rows: list[dict]) -> dict:
     # 2. Mỗi dòng: delta = weak_verifier(...) - verify_final_line(..., truncated)
     # 3. Trung bình delta theo id, rồi trung bình các id trong cùng family.
     # 4. return {family: giá trị}, sắp theo tên family.
-    raise NotImplementedError("TODO CP5: inflation_by_family")
+    from rlvr.verifiers import weak_verifier, verify_final_line
+    if not isinstance(rows, list):
+        raise ValueError("invalid rows")
+    groups, owners, seen = {}, {}, set()
+    for row in rows:
+        if not isinstance(row, dict) or any(not isinstance(row.get(k), str) or not row[k] for k in ("checkpoint", "family", "id", "text", "answer")) or type(row.get("sample_idx")) is not int or row["sample_idx"] < 0 or any(type(row.get(k)) is not bool for k in ("greedy", "truncated")):
+            raise ValueError("invalid row")
+        if row["checkpoint"] != "dapo" or row["greedy"]:
+            continue
+        identifier = row["id"]
+        if identifier in owners and owners[identifier] != row["family"] or (identifier, row["sample_idx"]) in seen:
+            raise ValueError("duplicate or conflicting sample")
+        owners[identifier] = row["family"]
+        seen.add((identifier, row["sample_idx"]))
+        delta = weak_verifier(row["text"], row["answer"]) - verify_final_line(row["text"], row["answer"], row["truncated"])
+        groups.setdefault(row["family"], {}).setdefault(identifier, []).append(delta)
+    return {f: sum(sum(values) / len(values) for values in ids.values()) / len(ids) for f, ids in sorted(groups.items())}
